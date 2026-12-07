@@ -73,6 +73,7 @@ public class MergeField : MonoBehaviour
         Put(b, cell);
         blocks.Add(b);
         if (GameState.I != null) GameState.I.Discover(level);
+        Arrange();
         return b;
     }
 
@@ -80,6 +81,7 @@ public class MergeField : MonoBehaviour
     {
         grid[b.Cell.x, b.Cell.y] = null;
         Put(b, to);
+        Arrange();
     }
 
     // 같은 단계 두 개 → target이 한 단계 오르고 moving은 사라진다
@@ -94,6 +96,7 @@ public class MergeField : MonoBehaviour
         target.SetLevel(target.Level + 1);
         target.Pop();
         if (GameState.I != null) GameState.I.OnMerged(target.Level);
+        Arrange();
         return true;
     }
 
@@ -104,11 +107,27 @@ public class MergeField : MonoBehaviour
         b.Rest = CellToWorld(cell);              // 위치는 NumberBlock이 Rest로 미끄러지며 맞춘다
     }
 
+    // 정렬 ON이면 변화가 생길 때마다 자동으로 줄 세우기 (원작처럼). OFF면 놓은 자리 그대로
+    public bool AutoArrange => GameState.I == null || GameState.I.autoSort;
+
+    void Arrange()
+    {
+        if (AutoArrange) SortByLevel();
+    }
+
+    // 칸의 읽는 순서 번호: 윗줄 왼쪽이 0
+    int Rank(Vector2Int c) => (rows - 1 - c.y) * columns + c.x;
+
     // ---------- [알고리즘: 정렬] 높은 숫자부터 왼쪽 위 칸에 차례로 놓는다 (한 줄 10개)
+    // 같은 숫자끼리는 원래 순서를 지켜서(안정 정렬처럼) 자리가 불필요하게 바뀌지 않게 한다
     public void SortByLevel()
     {
         var list = new List<NumberBlock>(blocks);
-        list.Sort((a, b) => b.Level.CompareTo(a.Level));        // 내림차순 정렬
+        list.Sort((a, b) =>
+        {
+            int byLevel = b.Level.CompareTo(a.Level);                // 1순위: 숫자 내림차순
+            return byLevel != 0 ? byLevel : Rank(a.Cell).CompareTo(Rank(b.Cell));   // 2순위: 지금 자리 순서
+        });
         System.Array.Clear(grid, 0, grid.Length);
         int i = 0;
         for (int y = rows - 1; y >= 0; y--)

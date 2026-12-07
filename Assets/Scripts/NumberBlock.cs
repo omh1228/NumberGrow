@@ -7,8 +7,10 @@ public class NumberBlock : MonoBehaviour
 {
     public const int MaxLevel = 30;              // 최고 단계
 
-    public SpriteRenderer body;                  // 네모 몸통 (색으로 단계 구간 표시)
+    public SpriteRenderer body;                  // 표창 몸통 (5단계마다 모양, 단계마다 색)
+    public SpriteRenderer hub;                   // 가운데 어두운 원 (숫자 받침)
     public TextMesh label;                       // 가운데 숫자
+    public Sprite[] tierSprites;                 // 구간별 표창 모양: 날 4, 5, 6, 8, 10, 12개
 
     public int Level { get; private set; }
     public Vector2Int Cell { get; set; }         // 지금 놓인 칸 (MergeField가 관리)
@@ -47,8 +49,14 @@ public class NumberBlock : MonoBehaviour
 
     public void SetOnTop(bool on)
     {
-        body.sortingOrder = on ? 50 : 0;
-        label.GetComponent<MeshRenderer>().sortingOrder = on ? 51 : 1;
+        SetOrder(on ? 50 : 0);
+    }
+
+    void SetOrder(int o)
+    {
+        body.sortingOrder = o;
+        if (hub != null) hub.sortingOrder = o + 1;
+        label.GetComponent<MeshRenderer>().sortingOrder = o + 2;
     }
 
     public void SetLevel(int level)
@@ -56,7 +64,12 @@ public class NumberBlock : MonoBehaviour
         Level = Mathf.Clamp(level, 1, MaxLevel);
         label.text = Level.ToString();
         body.color = ColorOf(Level);
+        if (tierSprites != null && tierSprites.Length > 0)
+            body.sprite = tierSprites[Mathf.Min(Tier(Level), tierSprites.Length - 1)];
     }
+
+    // 5단계씩 묶은 구간 번호: 0(1~5), 1(6~10), ... 5(26~30)
+    public static int Tier(int level) => (level - 1) / 5;
 
     // 단계가 하나 오를 때마다 공격력 1.8배
     public static float BaseDamage(int level)
@@ -76,8 +89,7 @@ public class NumberBlock : MonoBehaviour
     public void SetDragging(bool on)
     {
         IsDragging = on;
-        body.sortingOrder = on ? 100 : 0;
-        label.GetComponent<MeshRenderer>().sortingOrder = on ? 101 : 1;
+        SetOrder(on ? 100 : 0);
         transform.localScale = baseScale * (on ? 1.15f : 1f);
     }
 

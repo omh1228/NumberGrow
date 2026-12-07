@@ -7,23 +7,46 @@ public static class Fx
     public static Vector3 coinTarget = new Vector3(-3.6f, 7.4f, 0f);
     static Font font;
 
-    public static void Damage(Vector3 at, float dmg)
+    // 데미지 숫자: 보통은 빨강, 치명타는 노랑 + 크게 + 느낌표
+    public static void Damage(Vector3 at, float dmg, bool crit = false)
+    {
+        Text(at + new Vector3(Random.Range(-0.3f, 0.3f), 0.3f, 0f),
+             ShortNum(dmg) + (crit ? "!" : ""),
+             crit ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.25f, 0.25f),
+             crit ? 64 : 48);
+    }
+
+    public static void Text(Vector3 at, string text, Color color, int size = 48)
     {
         if (font == null) font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        var go = new GameObject("Dmg");
-        go.transform.position = at + new Vector3(Random.Range(-0.3f, 0.3f), 0.3f, 0f);
+        var go = new GameObject("FxText");
+        go.transform.position = at;
         var tm = go.AddComponent<TextMesh>();
         tm.font = font;
-        tm.text = ShortNum(dmg);
-        tm.fontSize = 48;
+        tm.text = text;
+        tm.fontSize = size;
         tm.characterSize = 0.06f;
         tm.anchor = TextAnchor.MiddleCenter;
         tm.fontStyle = FontStyle.Bold;
-        tm.color = new Color(1f, 0.25f, 0.25f);
+        tm.color = color;
         var mr = go.GetComponent<MeshRenderer>();
         mr.sharedMaterial = font.material;
         mr.sortingOrder = 40;
         go.AddComponent<FloatingText>();
+    }
+
+    // 범위 공격 표시: 퍼지면서 사라지는 원
+    public static void Ring(Vector3 at, float radius, Color color)
+    {
+        if (circle == null) return;
+        var go = new GameObject("Ring");
+        go.transform.position = at;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = circle;
+        color.a = 0.45f;
+        sr.color = color;
+        sr.sortingOrder = 30;
+        go.AddComponent<RingFx>().radius = radius;
     }
 
     public static void Coins(Vector3 at, int count)
@@ -49,6 +72,27 @@ public static class Fx
         if (v < 1e9) return (v / 1e6).ToString("0.#") + "M";
         if (v < 1e12) return (v / 1e9).ToString("0.#") + "B";
         return (v / 1e12).ToString("0.#") + "T";
+    }
+}
+
+// 범위 공격 원: 0.25초 동안 커지며 투명해진다
+public class RingFx : MonoBehaviour
+{
+    public float radius = 1f;
+    float t;
+    SpriteRenderer sr;
+
+    void Awake() { sr = GetComponent<SpriteRenderer>(); }
+
+    void Update()
+    {
+        t += Time.deltaTime;
+        float k = Mathf.Clamp01(t / 0.25f);
+        transform.localScale = Vector3.one * Mathf.Lerp(0.2f, radius * 2f, k);
+        Color c = sr.color;
+        c.a = 0.45f * (1f - k);
+        sr.color = c;
+        if (k >= 1f) Destroy(gameObject);
     }
 }
 

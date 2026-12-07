@@ -26,6 +26,17 @@ public class BattleManager : MonoBehaviour
     public float bottomY = -6.9f;
     public float attackInterval = 1f;
 
+    // 사냥터 테마: 단계마다 바뀌고 5단계마다 반복 (배경, 바위, 줄 서는 곳 색)
+    public static readonly string[] ThemeNames = { "보라 동굴", "모래 사막", "얼음 설원", "불꽃 화산", "어둠 숲" };
+    static readonly Color32[] ThemeGround = { new Color32(0x45, 0x3B, 0x68, 255), new Color32(0x9C, 0x7A, 0x48, 255),
+        new Color32(0x5E, 0x8F, 0xB0, 255), new Color32(0x5A, 0x24, 0x20, 255), new Color32(0x1F, 0x3A, 0x2A, 255) };
+    static readonly Color32[] ThemeRock = { new Color32(0x56, 0x4B, 0x80, 255), new Color32(0xB8, 0x95, 0x5E, 255),
+        new Color32(0xC8, 0xE0, 0xEE, 255), new Color32(0x8A, 0x33, 0x1E, 255), new Color32(0x2C, 0x52, 0x3A, 255) };
+    static readonly Color32[] ThemeFormation = { new Color32(0x2E, 0x27, 0x47, 255), new Color32(0x6E, 0x55, 0x32, 255),
+        new Color32(0x3C, 0x60, 0x7A, 255), new Color32(0x36, 0x14, 0x12, 255), new Color32(0x12, 0x24, 0x1A, 255) };
+
+    public static string ThemeName(int tier) => ThemeNames[(tier - 1) % ThemeNames.Length];
+
     public bool InBattle { get; private set; }
     public int Tier { get; private set; }
     public int Stage { get; private set; }
@@ -56,6 +67,7 @@ public class BattleManager : MonoBehaviour
         InBattle = true;
         goldAtStart = GameState.I.gold;
         ShowHome(false);
+        ApplyTheme(tier);
         BuildFormation();
         waves.Begin(Tier, Stage);
     }
@@ -77,6 +89,18 @@ public class BattleManager : MonoBehaviour
         homeGround.SetActive(home);
         battleGround.SetActive(!home);
         cam.backgroundColor = home ? homeColor : battleColor;
+    }
+
+    void ApplyTheme(int tier)
+    {
+        int t = (tier - 1) % ThemeNames.Length;
+        foreach (SpriteRenderer sr in battleGround.GetComponentsInChildren<SpriteRenderer>(true))
+        {
+            if (sr.name == "Ground") sr.color = ThemeGround[t];
+            else if (sr.name == "Rock") sr.color = ThemeRock[t];
+            else if (sr.name == "Formation") sr.color = ThemeFormation[t];
+        }
+        cam.backgroundColor = ThemeGround[t];
     }
 
     // ---------- [알고리즘: 정렬] 큰 숫자부터 줄 세우기
@@ -119,10 +143,20 @@ public class BattleManager : MonoBehaviour
 
             Monster t = TargetFinder.Nearest(s.transform.position, targets);   // 최솟값 탐색
             if (t == null) return;
-            s.attackTimer = attackInterval;
+            s.attackTimer = attackInterval * g.AttackInterval;              // 공격 속도 강화
+
+            // 치명타: 확률에 걸리면 피해 x치명타 배율
+            bool crit = UnityEngine.Random.value < g.CritChance;
+            float dmg = g.Damage(s.Level) * (crit ? g.CritMultiplier : 1f);
+
+            // 숫자 단계별 공격 차이: 5단계 구간마다 탄이 커지고, 16 이상은 범위 공격
+            int tier = (s.Level - 1) / 5;                                   // 0: 1~5, 1: 6~10, ... 5: 26~30
+            float splash = tier >= 3 ? 0.9f + 0.3f * (tier - 3) : 0f;
 
             Projectile p = Instantiate(projectilePrefab, s.transform.position, Quaternion.identity);
-            p.Launch(t, g.Damage(s.Level), NumberBlock.ColorOf(s.Level));
+            p.transform.localScale = Vector3.one * (0.32f + 0.05f * tier);
+            p.GetComponent<SpriteRenderer>().sprite = s.body.sprite;              // 그 숫자의 표창 모양으로 날아간다
+            p.Launch(t, dmg, NumberBlock.ColorOf(s.Level), crit, splash, waves);
         }
     }
 
