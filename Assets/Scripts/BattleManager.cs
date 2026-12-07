@@ -22,8 +22,8 @@ public class BattleManager : MonoBehaviour
     [Header("줄 세우기")]
     public int perRow = 10;
     public float spacing = 0.62f;
-    public float shooterScale = 0.55f;
-    public float bottomY = -6.9f;
+    public float shooterScale = 0.6f;
+    public float topY = -2.7f;                           // 줄 세우기 맨 윗줄 (사냥터 바로 아래)
     public float attackInterval = 1f;
 
     // 사냥터 테마: 단계마다 바뀌고 5단계마다 반복 (배경, 바위, 줄 서는 곳 색)
@@ -110,13 +110,12 @@ public class BattleManager : MonoBehaviour
         foreach (NumberBlock b in field.Blocks) levels.Add(b.Level);
         levels.Sort((a, b) => b.CompareTo(a));                  // 내림차순: 맨 윗줄 왼쪽이 가장 큰 숫자
 
-        int rows = (levels.Count + perRow - 1) / perRow;
         for (int i = 0; i < levels.Count; i++)
         {
             int row = i / perRow, col = i % perRow;
             int inThisRow = Mathf.Min(perRow, levels.Count - row * perRow);
             float x = (col - (inThisRow - 1) / 2f) * spacing;
-            float y = bottomY + (rows - 1 - row) * spacing;      // 큰 숫자가 위쪽 줄 (몬스터와 가까움)
+            float y = topY - row * spacing;                       // 맨 윗줄부터 아래로: 큰 숫자가 몬스터와 가까운 위쪽 줄
             NumberBlock s = Instantiate(field.blockPrefab, new Vector3(x, y, 0f), Quaternion.identity, transform);
             s.transform.localScale = Vector3.one * shooterScale;
             Destroy(s.GetComponent<Collider2D>());
